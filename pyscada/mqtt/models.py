@@ -8,6 +8,7 @@ from . import PROTOCOL_ID
 import traceback
 
 from django.db import models
+import json
 import re
 import logging
 
@@ -106,7 +107,15 @@ class MQTTVariable(models.Model):
         else:
             return None
 
-        if self.topic_parser is not None:
+        if self.topic_parser is not None and self.topic_parser.startswith("json:"):
+            # ex : json:batterie ou json:position.latitude
+            try:
+                input_value = json.loads(input_value)
+                for cle in self.topic_parser[5:].split("."):
+                    input_value = input_value[cle]
+            except (ValueError, KeyError, TypeError):
+                return None  # pas du JSON, ou mesure absente du message
+        elif self.topic_parser is not None:
             try:
                 input_value = re.match(self.topic_parser, input_value)
                 if input_value is None:
