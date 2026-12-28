@@ -1,0 +1,53 @@
+# Environnement de développement : PyScada + base de données + broker MQTT
+# Lancement (depuis ce dossier) : docker compose up --build
+# Prérequis : les dossiers PyScada et PyScada-MQTT côte à côte.
+
+services:
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: PyScada_db
+      MARIADB_USER: pyscada
+      MARIADB_PASSWORD: pyscada
+      MARIADB_ROOT_PASSWORD: root
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+
+  pyscada:
+    build:
+      context: ../..
+      dockerfile: PyScada-MQTT/docker/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DB_NAME: PyScada_db
+      DB_USER: pyscada
+      DB_PASSWORD: pyscada
+      DJANGO_SUPERUSER_USERNAME: admin
+      DJANGO_SUPERUSER_PASSWORD: admin
+      DJANGO_SUPERUSER_EMAIL: admin@example.com
+    volumes:
+      - ../../PyScada:/src/PyScada
+      - ..:/src/PyScada-MQTT
+      - project:/src/project
+    ports:
+      - "8000:8000"
+    command: sh /src/PyScada-MQTT/docker/init.sh
+
+volumes:
+  db_data:
+  project:
