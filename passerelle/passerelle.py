@@ -54,6 +54,7 @@ Lancement :
     python passerelle_simple.py --port 	/dev/cu.usbmodem11401 --broker localhost --intervalle 30
 """
 import argparse
+import json
 import time
 from datetime import datetime
 
@@ -69,8 +70,6 @@ GRANDEURS = {
     "voltage": "tension",            # V
     "temperature": "temperature",    # °C
     "lux": "luminosite",             # lux
-    "latitude": "latitude",          # degrés
-    "longitude": "longitude",        # degrés
 }
 
 # Nom de chaque capteur, d'après la couleur de sa pastille
@@ -80,6 +79,7 @@ NOMS = {
     "!66bbda38": "Capteur Bleu",
 }
 
+mesures = {}              # dernières mesures connues de chaque capteur
 client = None             # connexion au broker MQTT
 iface = None              # connexion au tracker USB
 connexion_perdue = False  # passe à True si le tracker est débranché
@@ -157,10 +157,12 @@ def nom_capteur(capteur):
     return NOMS.get(capteur, capteur)
 
 
-def publier(capteur, grandeur, valeur):
-    topic = f"{PREFIXE}/{capteur}/{grandeur}"
-    client.publish(topic, str(valeur), qos=1, retain=True)
-    print(f"[{heure()}] {nom_capteur(capteur)} ({capteur}) : {grandeur} = {valeur}")
+def publier(capteur):
+    """Envoie toutes les mesures connues du capteur dans un seul message JSON."""
+    topic = f"{PREFIXE}/{capteur}"
+    message = json.dumps(mesures[capteur])
+    client.publish(topic, message, qos=1, retain=True)
+    print(f"[{heure()}] {nom_capteur(capteur)} : {topic} -> {message}")
 
 
 def on_receive(packet, interface):
@@ -169,15 +171,19 @@ def on_receive(packet, interface):
 
     decoded = packet.get("decoded", {})
     telemetrie = decoded.get("telemetry", {})
-    blocs = [
-        telemetrie.get("deviceMetrics", {}),       # batterie, tension
-        telemetrie.get("environmentMetrics", {}),  # température, luminosité
-        decoded.get("position", {}),               # latitude, longitude
-    ]
-    for bloc in blocs:
+    position = decoded.get("position", {})
+    recu = {}
+    for bloc in (telemetrie.get("deviceMetrics", {}), telemetrie.get("environmentMetrics", {})):
         for cle, valeur in bloc.items():
             if cle in GRANDEURS:
-                publier(capteur, GRANDEURS[cle], valeur)
+                recu[GRANDEURS[cle]] = valeur
+    if "latitude" in position and "longitude" in position:
+        recu["position"] = {"latitude": position["latitude"], "longitude": position["longitude"]}
+
+    if recu:
+        # on complète les mesures déjà connues de ce capteur, puis on envoie le tout
+        mesures.setdefault(capteur, {}).update(recu)
+        publier(capteur)
 
 
 # -------------------------------------- ---------------------- demande des mesures
