@@ -6,3 +6,4 @@ PyScada/**/__pycache__
 PyScada-MQTT/**/__pycache__
 PyScada-MQTT/.git
 PyScada-MQTT/docker
+PyScada-MQTT/.venv
