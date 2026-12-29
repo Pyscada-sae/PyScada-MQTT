@@ -4,9 +4,9 @@ Récupère les données des capteurs Meshtastic et les publie en MQTT.
 
 Chaîne : capteurs T1000-E --LoRa--> tracker USB --> ce script --MQTT--> Mosquitto --> PyScada
 
-Chaque mesure est publiée seule, en valeur brute (un nombre), sur :
-    sae/mesh/<id_capteur>/<grandeur>      ex : sae/mesh/!a1b2c3d4/batterie  ->  87
-
+Toutes les mesures d'un capteur sont publiées dans un seul message JSON, sur :
+    sae/mesh/<id_capteur>      ex : sae/mesh/!a1b2c3d4  ->  {"batterie": 87, "temperature": 21.5}
+    
 Detail contenu packet : 
 packet = {
     # ---------- L'ENVELOPPE : qui, vers qui, comment c'est arrivé ----------
