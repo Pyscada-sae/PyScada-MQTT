@@ -63,6 +63,9 @@ fi
 cd "$PROJECT"
 python manage.py migrate
 
+# Créer les variables des nouveaux capteurs, en arrière-plan
+python manage.py decouvrir_capteurs &
+
 # Lancer la collecte des données (le "daemon" PyScada), 20 s après le site web
 (sleep 20 && python manage.py pyscada_daemon init && python manage.py pyscada_daemon start) &
 
