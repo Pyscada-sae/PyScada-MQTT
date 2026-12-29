@@ -6,7 +6,7 @@ Chaîne : capteurs T1000-E --LoRa--> tracker USB --> ce script --MQTT--> Mosquit
 
 Toutes les mesures d'un capteur sont publiées dans un seul message JSON, sur :
     sae/mesh/<id_capteur>      ex : sae/mesh/!a1b2c3d4  ->  {"batterie": 87, "temperature": 21.5}
-    
+
 Detail contenu packet : 
 packet = {
     # ---------- L'ENVELOPPE : qui, vers qui, comment c'est arrivé ----------
@@ -206,7 +206,7 @@ def demander_mesures():
 # ------------------------------------------------------------ programme principal
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--port", required=True, help="port USB du tracker, ex : COM3")
+    p.add_argument("--port", default=None, help="port USB du tracker (trouvé tout seul si absent)")
     p.add_argument("--broker", default="localhost", help="adresse du broker MQTT")
     p.add_argument("--intervalle", type=int, default=60, help="secondes entre deux demandes de mesures")
     args = p.parse_args()
