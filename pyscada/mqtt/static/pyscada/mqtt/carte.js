@@ -5,7 +5,8 @@ var carte = L.map('carte').setView([43.477675, -1.508686], 18);
 
 // fond de carte OpenStreetMap (la mention © est obligatoire)
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '© OpenStreetMap'
+  attribution: '© OpenStreetMap',
+  referrerPolicy: 'strict-origin-when-cross-origin'
 }).addTo(carte);
 
 // évite une carte grise si le panneau n'est pas encore affiché
