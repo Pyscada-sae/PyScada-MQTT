@@ -6,3 +6,4 @@ recursive-include pyscada/mqtt/fixtures *
 recursive-include pyscada/mqtt/templates *
 recursive-exclude * *.pyc
 
+recursive-include pyscada/mqtt/static *
