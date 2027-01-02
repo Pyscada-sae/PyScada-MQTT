@@ -5,7 +5,9 @@ Récupère les données des capteurs Meshtastic et les publie en MQTT.
 Chaîne : capteurs T1000-E --LoRa--> tracker USB --> ce script --MQTT--> Mosquitto --> PyScada
 
 Toutes les mesures d'un capteur sont publiées dans un seul message JSON, sur :
-    sae/mesh/<id_capteur>      ex : sae/mesh/!a1b2c3d4  ->  {"batterie": 87, "temperature": 21.5}
+    sae/mesh/<id_capteur>      ex : sae/mesh/!a1b2c3d4  ->  {"batterie": 87, "temperature": 21.5, "actif": 1}
+
+"actif" vaut 1 si le capteur a envoyé un message il y a moins de DELAI_INACTIF, sinon 0.
 
 Detail contenu packet : 
 packet = {
@@ -78,6 +80,10 @@ NOMS = {
     "!a4dda2b0": "Capteur Jaune",
     "!66bbda38": "Capteur Bleu",
 }
+
+# au-delà de ce délai sans message, un capteur est considéré inactif
+DELAI_INACTIF = 5 * 60  # secondes
+derniere_reception = {}  # capteur -> heure de son dernier message
 
 mesures = {}              # dernières mesures connues de chaque capteur
 client = None             # connexion au broker MQTT
@@ -168,6 +174,8 @@ def publier(capteur):
 def on_receive(packet, interface):
     # Qui a envoyé ? (si le nom manque, on le fabrique à partir du numéro)
     capteur = packet.get("fromId") or f"!{packet['from']:08x}"
+    derniere_reception[capteur] = time.time()
+    mesures.setdefault(capteur, {})["actif"] = 1  # il vient de parler : il est actif
 
     decoded = packet.get("decoded", {})
     telemetrie = decoded.get("telemetry", {})
@@ -186,7 +194,17 @@ def on_receive(packet, interface):
         publier(capteur)
 
 
-# -------------------------------------- ---------------------- demande des mesures
+# ------------------------------------------------------------ présence des capteurs
+def publier_etats():
+    """Envoie pour chaque capteur s'il est actif (1) ou non (0)."""
+    maintenant = time.time()
+    for capteur, heure_msg in list(derniere_reception.items()):
+        actif = 1 if maintenant - heure_msg < DELAI_INACTIF else 0
+        mesures.setdefault(capteur, {})["actif"] = actif
+        publier(capteur)
+
+
+# ------------------------------------------------------------ demande des mesures
 def demander_mesures():
     """Demande leurs mesures à chaque capteur du réseau (sauf au tracker USB)."""
     mon_id = iface.getMyNodeInfo()["user"]["id"]
@@ -226,6 +244,7 @@ def main():
                 demander_mesures()
             except Exception as e:
                 print(f"[{heure()}] Erreur pendant la demande des mesures : {e}")
+            publier_etats()
             time.sleep(args.intervalle)
     except KeyboardInterrupt:
         print("Arrêt.")

@@ -12,16 +12,62 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
 // évite une carte grise si le panneau n'est pas encore affiché
 setTimeout(function () { carte.invalidateSize(); }, 500);
 
-// la liste des capteurs du réseau (positions fictives pour l'instant)
+// dernière mesure reçue par PyScada pour une variable : {heure, valeur}
+function derniereMesure(id) {
+  if (typeof DATA === "undefined") { return null; } // PyScada pas encore chargé
+  var valeurs = DATA[id];
+  if (!valeurs || valeurs.length === 0) { return null; }
+  var m = valeurs[valeurs.length - 1];
+  return { heure: m[0], valeur: m[1] };
+}
+
+// les capteurs : position fictive ( A modifier a l'iut) + ID des variables PyScada
+// actif = variable envoyée par la passerelle (1 = actif, 0 = inactif)
 var capteurs = [
-  { nom: "Capteur Orange", lat: 43.47790, lon: -1.50855, couleur: "orange" },
-  { nom: "Capteur Jaune",  lat: 43.47765, lon: -1.50845, couleur: "yellow" },
-  { nom: "Capteur Bleu",   lat: 43.47740, lon: -1.50835, couleur: "blue" }
+  { nom: "Capteur Orange", lat: 43.47790, lon: -1.50855, couleur: "orange",
+    actif: 11, variables: { batterie: 6, temperature: 14, luminosite: 15 } },
+  { nom: "Capteur Jaune",  lat: 43.47765, lon: -1.50845, couleur: "yellow",
+    actif: 12, variables: { batterie: 1, temperature: 7, luminosite: 8 } },
+  { nom: "Capteur Bleu",   lat: 43.47740, lon: -1.50835, couleur: "blue",
+    actif: 13, variables: { batterie: 16, temperature: 9, luminosite: 10 } }
 ];
 
-// un rond de couleur par capteur, avec son nom au clic
+// un rond par capteur : l'intérieur = sa couleur, le contour = son état (gris au départ)
 capteurs.forEach(function (c) {
-  L.circleMarker([c.lat, c.lon], { color: c.couleur, radius: 10 })
-    .addTo(carte)
-    .bindPopup(c.nom + "<br>Lat : " + c.lat + "<br>Lon : " + c.lon);
+  c.marqueur = L.circleMarker([c.lat, c.lon], {
+    fillColor: c.couleur, fillOpacity: 0.9, color: "grey", weight: 4, radius: 10
+  }).addTo(carte).bindPopup(c.nom);
+});
+
+// actif si la dernière valeur de sa variable "actif" vaut 1
+function estActif(c) {
+  var m = derniereMesure(c.actif);
+  return m !== null && m.valeur == 1;
+}
+
+// unité affichée après chaque mesure
+var UNITES = { batterie: " %", temperature: " °C", luminosite: " lx" };
+
+// texte du popup : nom, état, puis chaque mesure
+function fiche(c, actif) {
+  var texte = "<b>" + c.nom + "</b><br>" + (actif ? "🟢 Actif" : "🔴 Inactif");
+  for (var grandeur in c.variables) {
+    var m = derniereMesure(c.variables[grandeur]);
+    var valeur = m ? m.valeur + UNITES[grandeur] : "—";
+    if (grandeur === "batterie" && m && m.valeur > 100) { valeur = "sur secteur"; }
+    texte += "<br>" + grandeur + " : " + valeur;
+  }
+  return texte;
+}
+
+// toutes les 5 secondes : contour vert/rouge et fiche à jour
+function mettreAJour() {
+  capteurs.forEach(function (c) {
+    var actif = estActif(c);
+    c.marqueur.setStyle({ color: actif ? "green" : "red" });
+    c.marqueur.setPopupContent(fiche(c, actif));
   });
+}
+
+setInterval(mettreAJour, 5000);
+mettreAJour();
