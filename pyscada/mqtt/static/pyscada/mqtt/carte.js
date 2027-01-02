@@ -21,15 +21,15 @@ function derniereMesure(id) {
   return { heure: m[0], valeur: m[1] };
 }
 
-// les capteurs : position fictive + ID des variables PyScada
+// les capteurs : position fictive ( A modifier a l'iut) + ID des variables PyScada
 // actif = variable envoyée par la passerelle (1 = actif, 0 = inactif)
 var capteurs = [
   { nom: "Capteur Orange", lat: 43.47790, lon: -1.50855, couleur: "orange",
-    actif: 11, variables: { batterie: 6 } },
+    actif: 11, variables: { batterie: 6, temperature: 14, luminosite: 15 } },
   { nom: "Capteur Jaune",  lat: 43.47765, lon: -1.50845, couleur: "yellow",
     actif: 12, variables: { batterie: 1, temperature: 7, luminosite: 8 } },
   { nom: "Capteur Bleu",   lat: 43.47740, lon: -1.50835, couleur: "blue",
-    actif: 13, variables: { temperature: 9, luminosite: 10 } }
+    actif: 13, variables: { batterie: 16, temperature: 9, luminosite: 10 } }
 ];
 
 // un rond par capteur : l'intérieur = sa couleur, le contour = son état (gris au départ)
@@ -45,11 +45,29 @@ function estActif(c) {
   return m !== null && m.valeur == 1;
 }
 
-// toutes les 5 secondes : contour vert si actif, rouge sinon
+// unité affichée après chaque mesure
+var UNITES = { batterie: " %", temperature: " °C", luminosite: " lx" };
+
+// texte du popup : nom, état, puis chaque mesure
+function fiche(c, actif) {
+  var texte = "<b>" + c.nom + "</b><br>" + (actif ? "🟢 Actif" : "🔴 Inactif");
+  for (var grandeur in c.variables) {
+    var m = derniereMesure(c.variables[grandeur]);
+    var valeur = m ? m.valeur + UNITES[grandeur] : "—";
+    if (grandeur === "batterie" && m && m.valeur > 100) { valeur = "sur secteur"; }
+    texte += "<br>" + grandeur + " : " + valeur;
+  }
+  return texte;
+}
+
+// toutes les 5 secondes : contour vert/rouge et fiche à jour
 function mettreAJour() {
   capteurs.forEach(function (c) {
-    c.marqueur.setStyle({ color: estActif(c) ? "green" : "red" });
+    var actif = estActif(c);
+    c.marqueur.setStyle({ color: actif ? "green" : "red" });
+    c.marqueur.setPopupContent(fiche(c, actif));
   });
 }
+
 setInterval(mettreAJour, 5000);
 mettreAJour();
