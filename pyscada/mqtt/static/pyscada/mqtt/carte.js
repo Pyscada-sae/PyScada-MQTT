@@ -25,3 +25,16 @@ capteurs.forEach(function (c) {
     .addTo(carte)
     .bindPopup(c.nom + "<br>Lat : " + c.lat + "<br>Lon : " + c.lon);
   });
+
+  // dernière mesure reçue par PyScada pour une variable : {heure, valeur}
+function derniereMesure(id) {
+  var valeurs = DATA[id];
+  if (!valeurs || valeurs.length === 0) { return null; }
+  var m = valeurs[valeurs.length - 1];
+  return { heure: m[0], valeur: m[1] };
+}
+
+// TEST temporaire
+setInterval(function () {
+  console.log("Batterie Jaune :", derniereMesure(1));
+}, 5000);
